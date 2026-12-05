@@ -87,6 +87,7 @@ public final class LinkedLayout extends FrameLayout {
     private float pendingSwipeOffset;
     private float pendingSwipeVelocity;
     private float pagerPosition;
+    private float pagerDragStartPosition;
     private float outerOffset;
     private float drawerProgress;
     private int lastFlingY;
@@ -334,6 +335,7 @@ public final class LinkedLayout extends FrameLayout {
             downX = event.getX();
             downY = event.getY();
             lastY = downY;
+            pagerDragStartPosition = pagerPosition;
             touchInProgress = true;
             waitingForWebProbe = false;
             touchContentPage = findTouchedContentPage(event);
@@ -381,11 +383,13 @@ public final class LinkedLayout extends FrameLayout {
                     gesture = GESTURE_WEB_HORIZONTAL;
                 } else {
                     gesture = horizontal ? GESTURE_HORIZONTAL : GESTURE_VERTICAL;
-                    if (!horizontal && isPagerAnimating()) {
-                        // 纵向操作中断分页时落定手指实际命中的页，再修改该页偏移；
-                        // 不把旧 activePage 的竖向滚动写到仍在平移的目标页上。
+                    if (isPagerAnimating()) {
+                        // 新拖动中断分页时先统一 core 与命中页，再从当前位置继续位移。
                         settlePager(touchContentPage >= 0 ? touchContentPage : requestedPage,
-                                "vertical_gesture");
+                                horizontal ? "horizontal_gesture" : "vertical_gesture");
+                    }
+                    if (horizontal) {
+                        pagerDragStartPosition = pagerPosition;
                     }
                 }
                 Log.d(TAG, "event=gesture_lock owner=" + gestureName(gesture)
@@ -491,7 +495,12 @@ public final class LinkedLayout extends FrameLayout {
             case MotionEvent.ACTION_DOWN:
                 return true;
             case MotionEvent.ACTION_MOVE:
-                if (gesture == GESTURE_VERTICAL) {
+                if (gesture == GESTURE_HORIZONTAL && sceneWidth > 0) {
+                    // 拖动只更新系统视图位置；core 页状态仍在抬手判决后更新。
+                    pagerPosition = clamp(pagerDragStartPosition
+                            + (downX - event.getX()) / sceneWidth, 0.0f, pages.size() - 1);
+                    applyPagerState();
+                } else if (gesture == GESTURE_VERTICAL) {
                     scrollVerticalBy(lastY - event.getY());
                     lastY = event.getY();
                 }
@@ -511,6 +520,9 @@ public final class LinkedLayout extends FrameLayout {
                 Log.d(TAG, "event=gesture_cancel reason=system_cancel owner="
                         + gestureName(gesture));
                 stopFling();
+                if (gesture == GESTURE_HORIZONTAL) {
+                    settlePager(requestedPage, "system_cancel");
+                }
                 gesture = GESTURE_NONE;
                 return true;
             default:
@@ -524,10 +536,11 @@ public final class LinkedLayout extends FrameLayout {
     }
 
     private void requestSwipe(float offset, float velocity) {
-        // 与鸿蒙保持相同的抬手判决：末段快甩或足够位移只推进一页。动画是分页
-        // 进度的唯一写入者，因此连续 MOVE 不会与上一段切页动画争写各 Surface。
+        // 与鸿蒙保持相同的抬手判决：末段快甩或足够位移只推进一页。拖动阶段只更新
+        // 视觉位置，core 页状态在这里统一推进，动画从当前小数位置继续。
         final boolean fling = Math.abs(offset) > dp(12) && Math.abs(velocity) >= dp(800);
         if (Math.abs(offset) < dp(40) && !fling) {
+            settlePager(requestedPage, "small_swipe");
             return;
         }
         final float direction = fling ? velocity : offset;
