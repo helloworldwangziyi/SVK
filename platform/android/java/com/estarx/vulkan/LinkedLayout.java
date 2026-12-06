@@ -37,7 +37,8 @@ public final class LinkedLayout extends FrameLayout {
     private static final int GESTURE_HORIZONTAL = 1;
     private static final int GESTURE_VERTICAL = 2;
     private static final int GESTURE_WEB_HORIZONTAL = 3;
-    private static final int GESTURE_CANCELLED = 4;
+    private static final int GESTURE_NATIVE_HORIZONTAL = 4;
+    private static final int GESTURE_CANCELLED = 5;
 
     private final long layoutId;
     private final long headerId;
@@ -77,6 +78,7 @@ public final class LinkedLayout extends FrameLayout {
     private long pagerGeneration;
     private int touchContentPage = -1;
     private boolean touchStartedOnWeb;
+    private boolean touchStartedOnNativeHeader;
     private boolean touchInProgress;
     private boolean waitingForWebProbe;
     private Boolean webHorizontalInteractive;
@@ -340,6 +342,8 @@ public final class LinkedLayout extends FrameLayout {
             waitingForWebProbe = false;
             touchContentPage = findTouchedContentPage(event);
             touchStartedOnWeb = touchContentPage >= 0 && pages.get(touchContentPage).isWeb();
+            touchStartedOnNativeHeader = touchContentPage < 0
+                    && containsTouch(headerSurface, event) && !containsTouch(tabBar, event);
             webHorizontalInteractive = null;
             final int probeGeneration = ++webProbeGeneration;
             if (touchStartedOnWeb) {
@@ -349,13 +353,18 @@ public final class LinkedLayout extends FrameLayout {
         }
         if (event.getActionMasked() == MotionEvent.ACTION_POINTER_DOWN) {
             // Chromium 已持有 DOWN 时，多指继续完整交给网页；父容器已接管的手势
-            // 只能取消并消费余下序列，不能把没有 DOWN 的后半段突然交回网页。
+            // 只能取消并消费余下序列，横拖还必须归位，不能留下半页位置。
+            final int previousGesture = gesture;
             ++webProbeGeneration;
             waitingForWebProbe = false;
-            gesture = gesture == GESTURE_HORIZONTAL || gesture == GESTURE_VERTICAL
-                    || gesture == GESTURE_CANCELLED
-                    ? GESTURE_CANCELLED : GESTURE_WEB_HORIZONTAL;
             stopFling();
+            if (previousGesture == GESTURE_HORIZONTAL) {
+                settlePager(requestedPage, "multi_touch");
+            }
+            gesture = previousGesture == GESTURE_HORIZONTAL || previousGesture == GESTURE_VERTICAL
+                    || previousGesture == GESTURE_NATIVE_HORIZONTAL
+                    || previousGesture == GESTURE_CANCELLED
+                    ? GESTURE_CANCELLED : GESTURE_WEB_HORIZONTAL;
             Log.d(TAG, "event=gesture_cancel reason=multi_touch owner=" + gestureName(gesture));
         }
         if ((event.getActionMasked() == MotionEvent.ACTION_MOVE
@@ -378,7 +387,10 @@ public final class LinkedLayout extends FrameLayout {
                     return super.dispatchTouchEvent(event);
                 }
                 stopFling();
-                if (horizontal && touchStartedOnWeb
+                if (horizontal && touchStartedOnNativeHeader) {
+                    // 顶部 Header 的横向手势属于 Native，底部 Native 页面仍可分页。
+                    gesture = GESTURE_NATIVE_HORIZONTAL;
+                } else if (horizontal && touchStartedOnWeb
                         && Boolean.TRUE.equals(webHorizontalInteractive)) {
                     gesture = GESTURE_WEB_HORIZONTAL;
                 } else {
@@ -544,7 +556,15 @@ public final class LinkedLayout extends FrameLayout {
             return;
         }
         final float direction = fling ? velocity : offset;
-        animatePagerTo(requestedPage + (direction < 0.0f ? 1 : -1));
+        final int targetPage = Math.max(0, Math.min(pages.size() - 1,
+                requestedPage + (direction < 0.0f ? 1 : -1)));
+        if (targetPage == requestedPage) {
+            // 回拖到当前页或越过首尾边界时 core 不会接受新动画；拖动已经改变
+            // 系统视图位置，必须显式归位。延迟 DOM 判决不打断仍在进行的动画。
+            if (!isPagerAnimating()) settlePager(requestedPage, "swipe_return");
+            return;
+        }
+        animatePagerTo(targetPage);
     }
 
     private float outerMaxOffset() {
@@ -945,6 +965,7 @@ public final class LinkedLayout extends FrameLayout {
         if (owner == GESTURE_HORIZONTAL) return "horizontal";
         if (owner == GESTURE_VERTICAL) return "vertical";
         if (owner == GESTURE_WEB_HORIZONTAL) return "web_horizontal";
+        if (owner == GESTURE_NATIVE_HORIZONTAL) return "native_horizontal";
         if (owner == GESTURE_CANCELLED) return "cancelled";
         return "none";
     }
