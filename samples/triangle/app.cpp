@@ -1,5 +1,6 @@
 #include "app.h"
 #include "linked_layout.h"
+#include "surface_layout.h"
 #include "surface_probe.h"
 
 #include <string>
@@ -30,6 +31,24 @@ WebSurfaceConfig web(SurfaceId id, const std::string& path) {
 
 std::unique_ptr<IApp> createApp() {
     return std::make_unique<SurfaceProbeApp>();
+}
+
+std::vector<SurfaceSpec> createSurfaceSpecs() {
+    return {
+        {reference(1), SurfaceKind::Native, 0, {}},
+        {reference(2), SurfaceKind::Web, 0, {"file:///android_asset/layout_left.html"}},
+        {reference(3), SurfaceKind::Web, 0, {"file:///android_asset/layout_right.html"}},
+    };
+}
+
+SurfaceLayoutSpec createSurfaceLayout() {
+    SurfaceLayoutSpec layout;
+    layout.items = {
+        {1, {0.0f, 0.0f, 1.0f, 0.25f}},
+        {2, {0.0f, 0.25f, 0.5f, 0.75f}},
+        {3, {0.5f, 0.25f, 0.5f, 0.75f}},
+    };
+    return layout;
 }
 
 std::unique_ptr<LinkedSceneSpec> createLinkedSceneSpec() {

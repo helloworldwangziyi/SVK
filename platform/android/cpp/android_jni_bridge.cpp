@@ -14,6 +14,7 @@
 #include "log/log.h"
 #include "raster_surface.h"
 #include "render_platform.h"
+#include "surface_layout.h"
 #include "ui/canvas.h"
 
 extern "C" svk::IPlatform* svkCreateAndroidPlatform(JNIEnv* env, jobject surface);
@@ -161,6 +162,36 @@ Java_com_estarx_vulkan_NativeBridge_nativeGetSceneSpec(JNIEnv* env, jclass) {
     }
     const std::string json = svk::linkedSceneSpecToJson(*spec);
     return env->NewStringUTF(json.c_str());
+}
+
+extern "C" JNIEXPORT jstring JNICALL
+Java_com_estarx_vulkan_NativeBridge_nativeGetSurfaceSpecs(JNIEnv* env, jclass) {
+    const auto surfaces = svk::createSurfaceSpecs();
+    if (!svk::validateSurfaceSpecs(surfaces).ok()) {
+        SVK_LOGE("android", "surface_specs_invalid");
+        return nullptr;
+    }
+    return env->NewStringUTF(svk::surfaceSpecsToJson(surfaces).c_str());
+}
+
+extern "C" JNIEXPORT jstring JNICALL
+Java_com_estarx_vulkan_NativeBridge_nativeResolveSurfaceLayout(
+    JNIEnv* env, jclass, jint width, jint height, jlong revision) {
+    if (width <= 0 || height <= 0 || revision <= 0) return nullptr;
+    const auto surfaces = svk::createSurfaceSpecs();
+    const auto intent = svk::createSurfaceLayout();
+    const svk::SurfaceViewport viewport{
+        {0.0f, 0.0f, static_cast<float>(width), static_cast<float>(height)},
+        {0.0f, 0.0f, static_cast<float>(width), static_cast<float>(height)},
+    };
+    const auto resolved = svk::resolveSurfaceLayout(
+        surfaces, intent, viewport, static_cast<uint64_t>(revision));
+    if (!resolved.result.ok()) {
+        SVK_LOGW("android", "surface_layout_invalid revision={} error={}", revision,
+                 static_cast<int>(resolved.result.error));
+        return nullptr;
+    }
+    return env->NewStringUTF(svk::resolvedSurfaceLayoutToJson(resolved.layout).c_str());
 }
 
 extern "C" JNIEXPORT void JNICALL

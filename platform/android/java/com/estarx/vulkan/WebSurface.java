@@ -57,6 +57,11 @@ public final class WebSurface extends PlatformSurface {
     public int documentSession() { return documentSession; }
     public void setListener(Listener value) { listener = value; }
 
+    /** 独立布局由 WebView 自己滚动；后续加入联动组时才交给组布局协调。 */
+    public void setScrollControlledByLayout(boolean controlled) {
+        ((PlatformWebView) webView).setScrollControlledByLayout(controlled);
+    }
+
     public SurfaceResult navigate(String url) {
         if (state() == State.CLOSED) return new SurfaceResult(SurfaceResult.Error.STALE_REFERENCE);
         if (url == null || url.isEmpty()) {
@@ -88,9 +93,14 @@ public final class WebSurface extends PlatformSurface {
     private static final class PlatformWebView extends WebView {
         private float downX;
         private float downY;
+        private boolean scrollControlledByLayout = true;
 
         PlatformWebView(Context context) {
             super(context);
+        }
+
+        void setScrollControlledByLayout(boolean controlled) {
+            scrollControlledByLayout = controlled;
         }
 
         @Override
@@ -101,7 +111,8 @@ public final class WebSurface extends PlatformSurface {
             } else if (event.getActionMasked() == MotionEvent.ACTION_MOVE) {
                 final float dx = event.getX() - downX;
                 final float dy = event.getY() - downY;
-                if (event.getPointerCount() == 1 && Math.abs(dy) > Math.abs(dx)) return true;
+                if (scrollControlledByLayout && event.getPointerCount() == 1
+                        && Math.abs(dy) > Math.abs(dx)) return true;
             }
             return super.onTouchEvent(event);
         }

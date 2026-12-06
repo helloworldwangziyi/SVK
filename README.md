@@ -1,8 +1,8 @@
 # estarx_vulkan_minimal
 
-面向 SDK 绘制的 C++17/Vulkan 工程，只支持 Android 和鸿蒙。C++ App 提供
-Web/Native 成员、页面组合和绘制内容；平台宿主提供系统视图、生命周期、手势、
-滚动和动画执行，Native 绘制唯一输出仍是各端 Surface。
+面向 SDK 绘制的 C++17/Vulkan 工程，只支持 Android 和鸿蒙。当前 Sample 只验证
+C++ 声明的 Web/Native 成员能否按布局协议显示在正确位置；Native 绘制唯一输出仍是
+各端 Surface。分页、滚动交接、抽屉和动画不在当前布局 Sample 入口中。
 
 ## 目录与边界
 
@@ -11,6 +11,7 @@ core/src/
 ├─ app.h                       # IApp：帧回调公共接口
 ├─ platform_surface.h          # 单系统视图身份、布局与生命周期协议
 ├─ web_surface.h               # Web 成员、导航与成员工厂协议
+├─ surface_layout.*            # 独立 Surface 创建、比例意图与物理解析协议
 ├─ linked_layout.h             # 可选联动组合与 C++ 场景配置
 ├─ linked_page_state.*         # 公共分页状态机
 ├─ linked_scene.*              # 场景校验与 JNI/NAPI 配置传输
@@ -22,7 +23,7 @@ core/src/
 
 platform/
 ├─ android/
-│  ├─ java/com/estarx/vulkan/  # 单成员、联动布局、通用宿主与 JNI 接口
+│  ├─ java/com/estarx/vulkan/  # 单成员、独立布局宿主与 JNI 接口
 │  └─ cpp/                     # 动态宿主/Surface 注册与 ANativeWindow
 └─ hongmeng/
    ├─ src/main/ets/            # HAR：单成员、联动布局与通用宿主
@@ -35,6 +36,25 @@ test/                          # host 日志、绘制、场景和分页状态测
 依赖方向为 `App → core ← platform`。平台桥接层只调用公共接口，不包含具体
 App 业务；core 不依赖平台界面 API。渲染实现遵循 `estarx_vulkan` 的 Vulkan
 路径，但不引入其网络、页面、平台视图、离屏渲染或其他业务模块。
+
+## Surface 布局协议
+
+Sample 的 `createSurfaceSpecs()` 只声明成员数量、稳定 ID、Web/Native 类型和内容，
+`createSurfaceLayout()` 只声明各成员相对安全内容区的比例矩形。Core 的
+`resolveSurfaceLayout()` 根据平台实测 viewport 生成同一 revision 的物理像素
+`SurfacePlacement`，不会创建平台对象或重新加载 Web。
+
+```text
+C++ SurfaceSpec + FractionRect
+  → Core 完整校验与比例解析
+  → JNI 传输创建配置 / 解析结果
+  → SurfaceHost 创建并拥有成员
+  → SurfaceLayoutView 应用实际 View 位置
+```
+
+当前 Android Sample 使用 1 个 Native 和 2 个本地 Web：Native 占顶部 25% 高度，
+底部两个 Web 各占 50% 宽度。平台只检查位置、尺寸、可见性和生命周期，不解析联动协议。
+JSON 仅用于桥接，不是磁盘布局 DSL；解析 JSON 不包含 Web URL。
 
 ## 渲染流程
 
@@ -73,6 +93,12 @@ Android 需要 JDK 17+、Android SDK/NDK 和 `glslc`：
 cd samples/triangle/android
 export JAVA_HOME="$(/usr/libexec/java_home -v 17)"
 ./gradlew assembleDebug
+```
+
+连接 Android 设备后，可运行只检查真实 View bounds 的布局用例：
+
+```bash
+./gradlew connectedDebugAndroidTest
 ```
 
 鸿蒙需要 DevEco Studio 及其 SDK。`entry` 通过本地 `file:` 依赖引用

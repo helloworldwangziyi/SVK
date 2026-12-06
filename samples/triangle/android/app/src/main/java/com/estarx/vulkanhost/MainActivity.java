@@ -2,6 +2,7 @@ package com.estarx.vulkanhost;
 
 import android.app.Activity;
 import android.os.Bundle;
+import android.util.Log;
 
 import com.estarx.vulkan.NativeBridge;
 import com.estarx.vulkan.SurfaceHost;
@@ -16,6 +17,23 @@ public class MainActivity extends Activity {
         NativeBridge.nativeSetLogDirectory(getFilesDir().getAbsolutePath() + "/logs");
         surfaceHost = new SurfaceHost(this);
         setContentView(surfaceHost.rootView());
+        Log.i("SVK-SurfaceLayout", "event=activity_content_set");
+    }
+
+    public String resolvedLayoutJson() {
+        return surfaceHost == null ? null : surfaceHost.resolvedLayoutJson();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (surfaceHost != null) surfaceHost.resume();
+    }
+
+    @Override
+    protected void onPause() {
+        if (surfaceHost != null) surfaceHost.suspend();
+        super.onPause();
     }
 
     @Override

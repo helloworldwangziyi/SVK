@@ -27,3 +27,15 @@ add_executable(test_linked_scene
 )
 target_link_libraries(test_linked_scene PRIVATE svk_core)
 add_test(NAME test_linked_scene COMMAND test_linked_scene)
+
+add_executable(test_surface_layout test_surface_layout.cpp)
+target_link_libraries(test_surface_layout PRIVATE svk_core)
+add_test(NAME test_surface_layout COMMAND test_surface_layout)
+
+add_executable(test_sample_surface_layout
+    test_sample_surface_layout.cpp
+    ${CMAKE_SOURCE_DIR}/samples/triangle/app.cpp
+)
+target_include_directories(test_sample_surface_layout PRIVATE ${CMAKE_SOURCE_DIR}/samples/triangle)
+target_link_libraries(test_sample_surface_layout PRIVATE svk_core)
+add_test(NAME test_sample_surface_layout COMMAND test_sample_surface_layout)

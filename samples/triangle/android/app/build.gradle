@@ -5,6 +5,8 @@ plugins {
 android {
     namespace 'com.estarx.vulkanhost'
     compileSdk 34
+    useLibrary 'android.test.base'
+    useLibrary 'android.test.runner'
 
     defaultConfig {
         applicationId 'com.estarx.triangle'
@@ -12,7 +14,8 @@ android {
         targetSdk 34
         versionCode 1
         versionName '1.0.0'
-        resValue 'string', 'app_name', 'Surface 联动探针'
+        resValue 'string', 'app_name', 'Surface 布局探针'
+        testInstrumentationRunner 'android.test.InstrumentationTestRunner'
 
         externalNativeBuild {
             cmake {

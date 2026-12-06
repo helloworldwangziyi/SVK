@@ -33,6 +33,7 @@ execute_process(
 add_library(svk_core STATIC
     core/src/linked_page_state.cpp
     core/src/linked_scene.cpp
+    core/src/surface_layout.cpp
     core/src/renderer.cpp
     core/src/gpu/vulkan/vulkan_context.cpp
     core/src/gpu/vulkan/swapchain.cpp

@@ -14,6 +14,8 @@ public final class NativeBridge {
     public static native long nativeCreateHost();
     public static native void nativeDestroyHost(long hostId);
     public static native String nativeGetSceneSpec();
+    public static native String nativeGetSurfaceSpecs();
+    public static native String nativeResolveSurfaceLayout(int width, int height, long revision);
 
     /** generation 标识一次系统 Surface 实例；contentId 只映射 App 绘制内容。 */
     public static native void nativeInit(
